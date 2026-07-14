@@ -41,6 +41,10 @@ export class Renderer {
     this.canvas.width = window.innerWidth;
     this.canvas.height = window.innerHeight;
     this.groundY = this.canvas.height - PET_SIZE;
+    // Resizing the canvas clears its bitmap. If we're asleep, RAF is stopped
+    // and nothing would repaint until the next wake — draw once now so the
+    // pet doesn't vanish for up to SLEEP_MAX_MS.
+    this.draw();
   }
 
   /** Starts the RAF loop if it isn't already running. No-op while asleep-and-idle. */

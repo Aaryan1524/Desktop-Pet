@@ -1,3 +1,5 @@
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
 use tauri::Manager;
 
 pub mod sensors;
@@ -7,6 +9,20 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            // LSUIElement means no Dock icon and no Cmd-Tab entry, so the tray
+            // menu's Quit item is the only way out of the app.
+            let quit_item = MenuItem::with_id(app, "quit", "Quit DeskPet", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&quit_item])?;
+            TrayIconBuilder::new()
+                .menu(&menu)
+                .icon(app.default_window_icon().unwrap().clone())
+                .on_menu_event(|app, event| {
+                    if event.id() == "quit" {
+                        app.exit(0);
+                    }
+                })
+                .build(app)?;
+
             let win = app.get_webview_window("pet").unwrap();
 
             // Cover the full screen.

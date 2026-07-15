@@ -2,6 +2,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::Manager;
 
+pub mod protocol;
 pub mod sensors;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

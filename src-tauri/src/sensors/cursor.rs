@@ -14,6 +14,17 @@ const ACTIVE_HZ: f64 = 30.0;
 /// smooth per-tick timing jitter without lagging noticeably behind real
 /// cursor speed changes.
 const SPEED_SMOOTHING: f64 = 0.7;
+/// Below this movement (points) since the last *sent* event, skip the
+/// send entirely rather than pay the IPC/serialize/JS-dispatch cost for
+/// data nothing downstream can visibly react to. Polling still happens
+/// every tick (cheap); only the expensive cross-boundary send is gated.
+/// Measured impact: without this, a stationary cursor cost ~0.7-1.2% CPU
+/// via the emit pipeline alone (before any repaint) - over the guide's
+/// prime-directive idle budget of <0.5%.
+const SEND_EPSILON: f64 = 1.0;
+/// Send at least this often even when stationary, so speed can decay to
+/// ~0 downstream and consumers can tell the sensor is still alive.
+const HEARTBEAT: Duration = Duration::from_secs(1);
 
 /// Polls `NSEvent.mouseLocation` - no Accessibility permission required,
 /// unlike a CGEventTap (guide §2.2: "do not use a CGEventTap here").
@@ -22,6 +33,7 @@ const SPEED_SMOOTHING: f64 = 0.7;
 pub fn spawn(tx: Sender<SensorEvent>, activity: ActivityState) {
     std::thread::spawn(move || {
         let mut last: Option<(f64, f64, Instant)> = None;
+        let mut last_sent: Option<(f64, f64, Instant)> = None;
         let mut speed = 0.0_f64;
 
         loop {
@@ -47,8 +59,17 @@ pub fn spawn(tx: Sender<SensorEvent>, activity: ActivityState) {
             }
             last = Some((x, y, tick_start));
 
-            if tx.send(SensorEvent::CursorMoved { x, y, speed }).is_err() {
-                return; // receiver gone - app is shutting down
+            let moved_enough = match last_sent {
+                Some((sx, sy, _)) => ((x - sx).powi(2) + (y - sy).powi(2)).sqrt() >= SEND_EPSILON,
+                None => true,
+            };
+            let heartbeat_due = last_sent.is_none_or(|(_, _, t)| tick_start.duration_since(t) >= HEARTBEAT);
+
+            if moved_enough || heartbeat_due {
+                if tx.send(SensorEvent::CursorMoved { x, y, speed }).is_err() {
+                    return; // receiver gone - app is shutting down
+                }
+                last_sent = Some((x, y, tick_start));
             }
 
             let elapsed = tick_start.elapsed();

@@ -1,15 +1,28 @@
+use sensors::activity::ActivityState;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::Manager;
+use tauri::{Manager, State};
 
 pub mod protocol;
 pub mod sensors;
+
+#[tauri::command]
+fn set_activity(state: State<ActivityState>, active: bool) {
+    state.set_active(active);
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![set_activity])
         .setup(|app| {
+            let activity = ActivityState::new();
+            app.manage(activity.clone());
+
+            let sensor_tx = sensors::bridge::spawn_forwarder(app.handle().clone());
+            sensors::cursor::spawn(sensor_tx.clone(), activity.clone());
+
             // LSUIElement means no Dock icon and no Cmd-Tab entry, so the tray
             // menu's Quit item is the only way out of the app.
             let quit_item = MenuItem::with_id(app, "quit", "Quit DeskPet", true, None::<&str>)?;

@@ -1,22 +1,19 @@
-import { invoke } from "@tauri-apps/api/core";
-
-let greetInputEl: HTMLInputElement | null;
-let greetMsgEl: HTMLElement | null;
-
-async function greet() {
-  if (greetMsgEl && greetInputEl) {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsgEl.textContent = await invoke("greet", {
-      name: greetInputEl.value,
-    });
-  }
-}
+import { Renderer } from "./renderer";
+import { onSensorEvent, setActivity } from "./sensors";
 
 window.addEventListener("DOMContentLoaded", () => {
-  greetInputEl = document.querySelector("#greet-input");
-  greetMsgEl = document.querySelector("#greet-msg");
-  document.querySelector("#greet-form")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    greet();
+  const canvas = document.querySelector<HTMLCanvasElement>("#pet-canvas");
+  if (!canvas) throw new Error("#pet-canvas not found");
+
+  const renderer = new Renderer(canvas);
+  renderer.setActivityListener(setActivity);
+  renderer.start();
+
+  onSensorEvent((event) => {
+    if (event.kind === "CursorMoved") {
+      renderer.setEyeTarget(event.x, event.y);
+    } else if (event.kind === "WindowsChanged") {
+      renderer.setSegments(event.segments);
+    }
   });
 });

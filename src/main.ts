@@ -10,7 +10,10 @@ window.addEventListener("DOMContentLoaded", () => {
   renderer.start();
 
   onSensorEvent((event) => {
-    if (event.kind !== "CursorMoved") return;
-    renderer.setEyeTarget(event.x, event.y);
+    if (event.kind === "CursorMoved") {
+      renderer.setEyeTarget(event.x, event.y);
+    } else if (event.kind === "WindowsChanged") {
+      renderer.setSegments(event.segments);
+    }
   });
 });

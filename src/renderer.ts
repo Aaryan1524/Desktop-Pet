@@ -1,4 +1,5 @@
 import { Character } from "./character";
+import type { Segment } from "./protocol";
 
 /** Cursor movement below this (px) doesn't visibly change pupil position -
  * skip the repaint. Without this, the cursor sensor's 10Hz idle poll rate
@@ -42,6 +43,15 @@ export class Renderer {
     this.onActivityChange = listener;
   }
 
+  /** New window-terrain snapshot from the window sensor. */
+  setSegments(segments: Segment[]): void {
+    this.character.setSegments(segments, this.canvas.height);
+    // Falling/re-anchoring can happen while sitting/asleep (RAF stopped);
+    // force a repaint so it's visible immediately rather than waiting for
+    // the next unrelated wake.
+    if (this.rafId === null) this.repaint();
+  }
+
   setEyeTarget(x: number, y: number): void {
     this.character.setEyeTarget(x, y);
 
@@ -74,7 +84,7 @@ export class Renderer {
       const dtS = this.lastFrameTime === null ? 0 : (t - this.lastFrameTime) / 1000;
       this.lastFrameTime = t;
 
-      this.character.update(dtS, this.canvas.width);
+      this.character.update(dtS, this.canvas.width, this.canvas.height);
       this.repaint();
 
       if (this.character.hasActiveAnimation()) {
@@ -90,6 +100,6 @@ export class Renderer {
   /** Draws the current frame without starting or affecting the RAF loop. */
   repaint(): void {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.character.draw(this.ctx, this.canvas.height);
+    this.character.draw(this.ctx);
   }
 }

@@ -22,6 +22,7 @@ pub fn run() {
 
             let sensor_tx = sensors::bridge::spawn_forwarder(app.handle().clone());
             sensors::cursor::spawn(sensor_tx.clone(), activity.clone());
+            sensors::windows::spawn(sensor_tx.clone(), activity.clone());
 
             // LSUIElement means no Dock icon and no Cmd-Tab entry, so the tray
             // menu's Quit item is the only way out of the app.
